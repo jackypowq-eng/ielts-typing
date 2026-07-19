@@ -1,0 +1,200 @@
+import React, { useState, useCallback } from 'react'
+import { ModuleHome } from './components/ModuleHome'
+import { GenericTypingView } from './components/GenericTypingView'
+import { SentencePracticeView } from './components/SentencePracticeView'
+import { EssayPracticeView } from './components/EssayPracticeView'
+import { DictationPracticeView } from './components/DictationPracticeView'
+import { Level, levels as vocabLevels, getLevelWords } from './data/levels'
+import { sentenceLevels, getLevelSentences } from './data/sentences'
+import { essayLevels, getLevelEssay } from './data/essays'
+import {
+  DictationLevelData,
+  dictationLevels,
+  findNextDictation,
+} from './data/dictations'
+import {
+  LevelProgressMap,
+  getAllLevelProgress,
+  markLevelComplete,
+} from './utils/storage'
+import { TypingStats } from './utils/calculateStats'
+
+type ModuleKey = 'vocab' | 'sentences' | 'essays' | 'dictation'
+
+interface PracticeTarget {
+  module: ModuleKey
+  level: Level | DictationLevelData
+}
+
+function App() {
+  const [target, setTarget] = useState<PracticeTarget | null>(null)
+  const [progressMap, setProgressMap] = useState<LevelProgressMap>(() =>
+    getAllLevelProgress(),
+  )
+
+  const refreshProgress = useCallback(() => {
+    setProgressMap(getAllLevelProgress())
+  }, [])
+
+  const goHome = useCallback(() => {
+    setTarget(null)
+    refreshProgress()
+  }, [refreshProgress])
+
+  /* ============== 词汇模块 ============== */
+
+  const startVocab = useCallback((level: Level) => {
+    if (level.wordIds.length === 0) return
+    setTarget({ module: 'vocab', level })
+  }, [])
+
+  const startVocabNext = useCallback((current: Level) => {
+    const next = vocabLevels.find(
+      (l) => l.index === current.index + 1 && l.wordIds.length > 0,
+    )
+    if (next) setTarget({ module: 'vocab', level: next })
+  }, [])
+
+  /* ============== 句型模块 ============== */
+
+  const startSentence = useCallback((level: Level) => {
+    if (level.wordIds.length === 0) return
+    setTarget({ module: 'sentences', level })
+  }, [])
+
+  const startSentenceNext = useCallback((current: Level) => {
+    const next = sentenceLevels.find(
+      (l) => l.index === current.index + 1 && l.wordIds.length > 0,
+    )
+    if (next) setTarget({ module: 'sentences', level: next })
+  }, [])
+
+  /* ============== 写作模块 ============== */
+
+  const startEssay = useCallback((level: Level) => {
+    if (level.wordIds.length === 0) return
+    setTarget({ module: 'essays', level })
+  }, [])
+
+  const startEssayNext = useCallback((current: Level) => {
+    const next = essayLevels.find(
+      (l) => l.index === current.index + 1 && l.wordIds.length > 0,
+    )
+    if (next) setTarget({ module: 'essays', level: next })
+  }, [])
+
+  /* ============== 听力模块 ============== */
+
+  const startDictation = useCallback((level: DictationLevelData) => {
+    if (level.items.length === 0) return
+    setTarget({ module: 'dictation', level })
+  }, [])
+
+  const startDictationNext = useCallback((next: DictationLevelData) => {
+    setTarget({ module: 'dictation', level: next })
+  }, [])
+
+  /* ============== 完成回调（统一） ============== */
+
+  const handleComplete = useCallback(
+    (levelId: string, nextLevelId: string | null, stats: TypingStats) => {
+      markLevelComplete(levelId, nextLevelId, {
+        wpm: stats.wpm,
+        accuracy: stats.accuracy,
+      })
+      refreshProgress()
+    },
+    [refreshProgress],
+  )
+
+  /* ============== 路由 ============== */
+
+  if (!target) {
+    return (
+      <ModuleHome
+        progressMap={progressMap}
+        onSelectVocab={startVocab}
+        onSelectSentence={startSentence}
+        onSelectEssay={startEssay}
+        onSelectDictation={startDictation}
+      />
+    )
+  }
+
+  if (target.module === 'vocab') {
+    const level = target.level as Level
+    const next = vocabLevels.find(
+      (l) => l.index === level.index + 1 && l.wordIds.length > 0,
+    )
+    return (
+      <GenericTypingView
+        key={level.id}
+        headerTitle={`雅思机考打字｜词汇 / ${level.title}`}
+        levelId={level.id}
+        levelIndex={level.index}
+        units={getLevelWords(level)}
+        onBack={goHome}
+        onComplete={(s) =>
+          handleComplete(level.id, next?.id ?? null, s)
+        }
+        onNextLevel={() => startVocabNext(level)}
+        hasNextLevel={Boolean(next)}
+      />
+    )
+  }
+
+  if (target.module === 'sentences') {
+    const level = target.level as Level
+    const next = sentenceLevels.find(
+      (l) => l.index === level.index + 1 && l.wordIds.length > 0,
+    )
+    return (
+      <SentencePracticeView
+        key={level.id}
+        level={level}
+        onBack={goHome}
+        onComplete={(s) =>
+          handleComplete(level.id, next?.id ?? null, s)
+        }
+        onNextLevel={() => startSentenceNext(level)}
+        hasNextLevel={Boolean(next)}
+      />
+    )
+  }
+
+  if (target.module === 'essays') {
+    const level = target.level as Level
+    const next = essayLevels.find(
+      (l) => l.index === level.index + 1 && l.wordIds.length > 0,
+    )
+    return (
+      <EssayPracticeView
+        key={level.id}
+        level={level}
+        onBack={goHome}
+        onComplete={(s) =>
+          handleComplete(level.id, next?.id ?? null, s)
+        }
+        onNextLevel={() => startEssayNext(level)}
+        hasNextLevel={Boolean(next)}
+      />
+    )
+  }
+
+  // dictation
+  const level = target.level as DictationLevelData
+  const next = findNextDictation(level.id)
+  return (
+    <DictationPracticeView
+      key={level.id}
+      level={level}
+      onBack={goHome}
+      onComplete={(s) =>
+        handleComplete(level.id, next?.id ?? null, s)
+      }
+      onNextLevel={(lv) => startDictationNext(lv)}
+    />
+  )
+}
+
+export default App

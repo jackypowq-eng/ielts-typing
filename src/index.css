@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  background: #FFFFFF;
+  color: #1F2937;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #E5E7EB;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #D1D5DB;
+}
+
+/* 单词字符状态 */
+.char-done {
+  color: #1F2937;
+}
+.char-current {
+  color: #2563EB;
+  background: #DBEAFE;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #93C5FD;
+}
+.char-pending {
+  color: #9CA3AF;
+}
+.char-error {
+  color: #DC2626;
+  background: #FEE2E2;
+  border-radius: 4px;
+  text-decoration: underline;
+  text-decoration-color: #DC2626;
+  text-underline-offset: 3px;
+}
+
+/* 键盘按键状态 */
+.key-base {
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  color: #1F2937;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06);
+  transition: transform 80ms ease, background-color 120ms ease, color 120ms ease;
+}
+.key-active {
+  background: #3B82F6;
+  border-color: #2563EB;
+  color: #FFFFFF;
+  box-shadow: 0 1px 0 rgba(37, 99, 235, 0.4), 0 0 0 3px rgba(59, 130, 246, 0.15);
+  transform: translateY(1px);
+}
+.key-correct {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+.key-error {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #DC2626;
+}
+
+/* 进度条 */
+.progress-bar {
+  transition: width 0.3s ease-in-out;
+}
+
+/* 顶栏胶囊 */
+.pill {
+  border-radius: 9999px;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+/* 防止页面内按下时触发全局滚动 */
+.no-scroll-on-keys {
+  overscroll-behavior: contain;
+}
