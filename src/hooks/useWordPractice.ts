@@ -332,7 +332,7 @@ export function useWordPractice({
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key.length !== 1) return
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
-      if (tag === 'input' || tag === 'textarea') return
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
       if (handleKey(e.key)) e.preventDefault()
     }
     // capture 阶段拦截，确保即使元素 stopPropagation 也能处理

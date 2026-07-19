@@ -46,12 +46,13 @@ export const DictationPracticeView: React.FC<DictationPracticeViewProps> = ({
   const [done, setDone] = useState(false)
   const [finalStats, setFinalStats] = useState<TypingStats | null>(null)
   /** 是否在循环播放（默认开启：进入模块即自动开始，仅「暂停」按钮可停止） */
-  const [looping, setLooping] = useState(true)
+  const [looping, setLooping] = useState(false)
   const audio = useAudioFeedback()
 
   const startTimeRef = useRef<number | null>(null)
   const tickRef = useRef<number | null>(null)
   const advanceTimerRef = useRef<number | null>(null)
+  const autoReadOnceRef = useRef(true)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   const currentItem: DictationItem | undefined = level.items[index]
@@ -77,6 +78,8 @@ export const DictationPracticeView: React.FC<DictationPracticeViewProps> = ({
     setCorrectChars(0)
     setDone(false)
     setFinalStats(null)
+    setLooping(false)
+    autoReadOnceRef.current = true
     startTimeRef.current = null
     if (tickRef.current !== null) clearInterval(tickRef.current)
     if (advanceTimerRef.current !== null) clearTimeout(advanceTimerRef.current)
@@ -94,15 +97,12 @@ export const DictationPracticeView: React.FC<DictationPracticeViewProps> = ({
     setState('idle')
     setAttempts(0)
     setShowAnswer(false)
+    autoReadOnceRef.current = true
     window.setTimeout(() => inputRef.current?.focus(), 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, currentItem?.id])
 
-  /* ---------- 循环播放控制 ----------
-     - looping 为真：进入模块/切换题目后自动开始循环朗读
-     - looping 为假：立即停止（即「暂停」按钮的效果）
-     依赖 looping，使「播放/暂停」切换能正确启停；不在此重置输入。
-  ---------- */
+  /* ---------- 播放控制：默认单次朗读，用户可手动切换为循环 ---------- */
   useEffect(() => {
     if (done || !currentItem) return
     if (looping) {
@@ -112,7 +112,15 @@ export const DictationPracticeView: React.FC<DictationPracticeViewProps> = ({
       }, 250)
       return () => clearTimeout(t)
     }
-    stopLoop()
+    if (!autoReadOnceRef.current) {
+      stopLoop()
+      return
+    }
+    autoReadOnceRef.current = false
+    const t = window.setTimeout(() => {
+      speak(currentItem.sentence, { rate: 0.85 })
+    }, 250)
+    return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, currentItem?.id, done, looping])
 

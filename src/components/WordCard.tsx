@@ -2,13 +2,18 @@ import React, { useState } from 'react'
 import { Word } from '../data/words'
 import { CharState } from '../hooks/useWordPractice'
 
+export type PlaybackMode = 'once' | 'twice' | 'loop'
+export type ContentDisplay = 'word' | 'sentence' | 'passage'
+
 interface WordCardProps {
   word: Word
   chars: CharState[]
   intervalSec: number
   onIntervalChange: (sec: number) => void
   onPlayPronunciation?: (word: Word) => void
-  autoRepeat?: boolean
+  playbackMode: PlaybackMode
+  onPlaybackModeChange: (mode: PlaybackMode) => void
+  contentDisplay?: ContentDisplay
 }
 
 export const WordCard: React.FC<WordCardProps> = ({
@@ -17,17 +22,28 @@ export const WordCard: React.FC<WordCardProps> = ({
   intervalSec,
   onIntervalChange,
   onPlayPronunciation,
-  autoRepeat = true,
+  playbackMode,
+  onPlaybackModeChange,
+  contentDisplay = 'word',
 }) => {
   const [showIntervalMenu, setShowIntervalMenu] = useState(false)
+  const contentClass =
+    contentDisplay === 'word'
+      ? 'text-6xl md:text-7xl leading-none justify-center'
+      : contentDisplay === 'sentence'
+      ? 'w-full text-2xl sm:text-3xl leading-relaxed justify-center'
+      : 'w-full text-base sm:text-lg leading-8 justify-start text-left'
 
   return (
     <div className="bg-white rounded-2xl shadow-card border border-gray-100 px-8 py-10">
       {/* 单词主显示区 */}
-      <div className="flex flex-col items-center text-center">
-        <div className="font-serif text-6xl md:text-7xl font-medium tracking-wider leading-none mb-5 select-none flex items-start">
+      <div className={`flex flex-col ${contentDisplay === 'passage' ? 'items-start text-left' : 'items-center text-center'}`}>
+        <div className={`font-serif font-medium ${contentDisplay === 'word' ? 'tracking-wider' : 'tracking-normal'} mb-5 select-none flex flex-wrap items-center ${contentClass}`}>
           {chars.map((c, i) => {
-            const base = 'inline-flex items-center justify-center transition-colors duration-100 min-w-[0.6em] mx-[0.05em] rounded-md'
+            const base =
+              c.char === ' '
+                ? 'inline-block w-[0.35em] shrink-0'
+                : 'inline-flex items-center justify-center transition-colors duration-100 min-w-[0.6em] mx-[0.025em] rounded-md'
             if (c.state === 'current') {
               return (
                 <span
@@ -94,11 +110,21 @@ export const WordCard: React.FC<WordCardProps> = ({
       </div>
 
       <div className="mt-6 pt-5 border-t border-gray-100 flex flex-wrap items-center justify-center gap-2 text-sm">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700">
+        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700">
           <LoopIcon />
-          {autoRepeat ? '自动循环朗读' : '单次朗读'}
-        </span>
-        <ToolButton icon={<SpeakerIcon />} label="再读一次" onClick={() => onPlayPronunciation?.(word)} />
+          <span className="sr-only">朗读方式</span>
+          <select
+            value={playbackMode}
+            onChange={(event) => onPlaybackModeChange(event.target.value as PlaybackMode)}
+            className="bg-transparent font-medium outline-none cursor-pointer"
+            aria-label="朗读方式"
+          >
+            <option value="once">读一次</option>
+            <option value="twice">读两次</option>
+            <option value="loop">循环读</option>
+          </select>
+        </label>
+        <ToolButton icon={<SpeakerIcon />} label="重新朗读" onClick={() => onPlayPronunciation?.(word)} />
 
         {/* 间隔下拉 */}
         <div className="relative">

@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react'
-import { ModuleHome } from './components/ModuleHome'
+import { ModuleHome, RandomPracticeSize } from './components/ModuleHome'
 import { GenericTypingView } from './components/GenericTypingView'
 import { SentencePracticeView } from './components/SentencePracticeView'
 import { EssayPracticeView } from './components/EssayPracticeView'
@@ -18,13 +18,13 @@ import {
   markLevelComplete,
 } from './utils/storage'
 import { TypingStats } from './utils/calculateStats'
+import { ieltsWords, Word } from './data/words'
 
-type ModuleKey = 'vocab' | 'sentences' | 'essays' | 'dictation'
+type ModuleKey = 'vocab' | 'sentences' | 'essays' | 'dictation' | 'vocab-random'
 
-interface PracticeTarget {
-  module: ModuleKey
-  level: Level | DictationLevelData
-}
+type PracticeTarget =
+  | { module: Exclude<ModuleKey, 'vocab-random'>; level: Level | DictationLevelData }
+  | { module: 'vocab-random'; size: RandomPracticeSize; words: Word[] }
 
 function App() {
   const [target, setTarget] = useState<PracticeTarget | null>(null)
@@ -53,6 +53,15 @@ function App() {
       (l) => l.index === current.index + 1 && l.wordIds.length > 0,
     )
     if (next) setTarget({ module: 'vocab', level: next })
+  }, [])
+
+  const startVocabRandom = useCallback((size: RandomPracticeSize) => {
+    const count = size === 'all' ? ieltsWords.length : size
+    setTarget({
+      module: 'vocab-random',
+      size,
+      words: sampleWords(ieltsWords, count),
+    })
   }, [])
 
   /* ============== 句型模块 ============== */
@@ -114,9 +123,27 @@ function App() {
       <ModuleHome
         progressMap={progressMap}
         onSelectVocab={startVocab}
+        onStartVocabRandom={startVocabRandom}
         onSelectSentence={startSentence}
         onSelectEssay={startEssay}
         onSelectDictation={startDictation}
+      />
+    )
+  }
+
+  if (target.module === 'vocab-random') {
+    const label = target.size === 'all' ? '不限' : `${target.size} 词`
+    return (
+      <GenericTypingView
+        key={`vocab-random-${target.size}-${target.words.map((word) => word.id).join('-')}`}
+        headerTitle={`雅思机考打字｜高频词随机练习 / ${label}`}
+        levelId={`vocab-random-${target.size}`}
+        levelIndex={0}
+        units={target.words}
+        initialMode="random"
+        onBack={goHome}
+        onComplete={() => undefined}
+        hasNextLevel={false}
       />
     )
   }
@@ -198,3 +225,15 @@ function App() {
 }
 
 export default App
+
+function sampleWords(words: Word[], count: number): Word[] {
+  const shuffled = [...words]
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1))
+    ;[shuffled[index], shuffled[randomIndex]] = [
+      shuffled[randomIndex],
+      shuffled[index],
+    ]
+  }
+  return shuffled.slice(0, Math.min(count, shuffled.length))
+}

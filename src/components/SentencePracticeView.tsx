@@ -33,6 +33,7 @@ export const SentencePracticeView: React.FC<SentencePracticeViewProps> = ({
       onBack={onBack}
       onNextLevel={onNextLevel}
       hasNextLevel={hasNextLevel}
+      contentDisplay="sentence"
       infoPanel={
         meta ? (
           <div className="bg-white rounded-2xl shadow-card border border-gray-100 px-6 py-4">

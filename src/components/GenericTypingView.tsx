@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { Word } from '../data/words'
-import { WordCard } from './WordCard'
+import { ContentDisplay, PlaybackMode, WordCard } from './WordCard'
 import { VirtualKeyboard } from './VirtualKeyboard'
 import { StatsPanel } from './StatsPanel'
 import { WordList } from './WordList'
@@ -38,6 +38,10 @@ export interface GenericPracticeProps {
   resetMode?: boolean
   /** 是否自动循环朗读当前词/句（默认 true；长文如写作成文可设为 false 仅朗读一次） */
   autoRepeat?: boolean
+  /** 练习开始时的出词顺序 */
+  initialMode?: PracticeMode
+  /** 根据内容长度选择展示密度 */
+  contentDisplay?: ContentDisplay
 }
 
 export const GenericTypingView: React.FC<GenericPracticeProps> = ({
@@ -53,7 +57,9 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
   headerExtra,
   infoPanel,
   resetMode = false,
-  autoRepeat = true,
+  autoRepeat = false,
+  initialMode = 'sequential',
+  contentDisplay = 'word',
 }) => {
   const [intervalSec, setIntervalSecState] = useState<number>(() => getIntervalSec())
   // 写入 storage，确保所有关卡共享
@@ -63,7 +69,10 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
   }, [])
   const [capsLock, setCapsLock] = useState(false)
   const [shiftHeld, setShiftHeld] = useState(false)
-  const [modeState, setModeState] = useState<PracticeMode>('sequential')
+  const [modeState, setModeState] = useState<PracticeMode>(initialMode)
+  const [playbackMode, setPlaybackMode] = useState<PlaybackMode>(
+    autoRepeat ? 'loop' : 'once',
+  )
   const [finalStats, setFinalStats] = useState<TypingStats | null>(null)
   const [lastKey, setLastKey] = useState<{ key: string; ok: boolean } | null>(null)
   const keyFeedbackTimerRef = useRef<number | null>(null)
@@ -146,22 +155,40 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
   const allDoneRef = useRef(allDone)
   allDoneRef.current = allDone
 
-  // 单词/句子朗读：高频词和听力使用循环，作文等长文本只播一次。
+  const playText = useCallback(
+    (text: string, mode: PlaybackMode, restartLoop = false) => {
+      const options = { rate: 0.85 }
+      if (mode === 'loop') {
+        if (restartLoop) stopLoop()
+        startLoop(text, options)
+        return
+      }
+
+      stopLoop()
+      if (mode === 'once') {
+        speakText(text, options)
+        return
+      }
+
+      speakText(text, {
+        ...options,
+        onEnd: () => speakText(text, options),
+      })
+    },
+    [],
+  )
+
+  // 切换内容或朗读方式时重新播放，并在离开时停止语音。
   useEffect(() => {
     if (!currentWord) return
     const text = currentWord.word
-    const rate = 0.85
     let cancelled = false
     let lastReadAt = 0
 
     const speakCurrent = () => {
       if (cancelled || allDoneRef.current) return
       lastReadAt = Date.now()
-      if (autoRepeat) {
-        startLoop(text, { rate })
-      } else {
-        speakText(text, { rate })
-      }
+      playText(text, playbackMode)
     }
 
     speakCurrent()
@@ -188,15 +215,12 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
       cancelled = true
       window.removeEventListener('keydown', ensureSpoken)
       window.removeEventListener('pointerdown', ensureSpoken)
-      if (autoRepeat) {
-        stopLoop()
-      } else {
-        stopSpeaking()
-      }
+      stopLoop()
+      stopSpeaking()
     }
-    // 仅依赖单词 id 与 autoRepeat：切换单词/离开页面都会正确重启/清理
+    // 切换单词、朗读方式或离开页面时都会正确重启或清理。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentWord?.id, autoRepeat])
+  }, [currentWord?.id, playbackMode, playText])
 
   useEffect(() => {
     if (allDone) {
@@ -211,7 +235,7 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key.length !== 1) return
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
-      if (tag === 'input' || tag === 'textarea') return
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
 
       const expected = currentWord.word[cursor]?.toLowerCase()
       const actual = e.key.toLowerCase()
@@ -248,6 +272,12 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
 
   const expectedChar = hasError ? null : chars[cursor]?.char ?? null
   const upperCase = capsLock !== shiftHeld
+  const playbackLabel =
+    playbackMode === 'once'
+      ? '读一次'
+      : playbackMode === 'twice'
+      ? '读两次'
+      : '循环读'
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
@@ -310,8 +340,10 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
               chars={chars}
               intervalSec={intervalSec}
               onIntervalChange={updateInterval}
-              onPlayPronunciation={(w) => speakText(w.word, { rate: 0.85 })}
-              autoRepeat={autoRepeat}
+              onPlayPronunciation={(w) => playText(w.word, playbackMode, true)}
+              playbackMode={playbackMode}
+              onPlaybackModeChange={setPlaybackMode}
+              contentDisplay={contentDisplay}
             />
             <VirtualKeyboard
               expectedChar={expectedChar}
@@ -323,7 +355,7 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
                 ? '🎉 全部完成！'
                 : wordDone
                 ? `即将进入下一段… (${intervalSec}s)`
-                : `剩余 ${remaining} 段 · 一次打对 ${firstTryCount} 段 · 自动朗读中`}
+                : `剩余 ${remaining} 段 · 一次打对 ${firstTryCount} 段 · ${playbackLabel}`}
             </div>
             <button
               onClick={skip}

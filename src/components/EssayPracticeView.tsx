@@ -35,6 +35,7 @@ export const EssayPracticeView: React.FC<EssayPracticeViewProps> = ({
       onNextLevel={onNextLevel}
       hasNextLevel={hasNextLevel}
       autoRepeat={false}
+      contentDisplay="passage"
       headerExtra={
         <button
           onClick={() => setShowTranslation((v) => !v)}

@@ -7,10 +7,12 @@ import { LevelProgressMap, ModuleKey } from '../utils/storage'
 import { LevelCard } from './LevelSelect'
 
 export type AnyLevel = Level | DictationLevelData
+export type RandomPracticeSize = 20 | 50 | 100 | 'all'
 
 interface ModuleHomeProps {
   progressMap: LevelProgressMap
   onSelectVocab: (level: Level) => void
+  onStartVocabRandom: (size: RandomPracticeSize) => void
   onSelectSentence: (level: Level) => void
   onSelectEssay: (level: Level) => void
   onSelectDictation: (level: DictationLevelData) => void
@@ -26,6 +28,7 @@ const TABS: { key: ModuleKey; label: string; sub: string }[] = [
 export const ModuleHome: React.FC<ModuleHomeProps> = ({
   progressMap,
   onSelectVocab,
+  onStartVocabRandom,
   onSelectSentence,
   onSelectEssay,
   onSelectDictation,
@@ -77,6 +80,7 @@ export const ModuleHome: React.FC<ModuleHomeProps> = ({
           <VocabSection
             progressMap={progressMap}
             onSelect={onSelectVocab}
+            onStartRandom={onStartVocabRandom}
           />
         )}
         {active === 'sentences' && (
@@ -109,10 +113,54 @@ interface SectionProps {
   onSelect: (level: Level) => void
 }
 
-const VocabSection: React.FC<SectionProps> = ({ progressMap, onSelect }) => {
+interface VocabSectionProps extends SectionProps {
+  onStartRandom: (size: RandomPracticeSize) => void
+}
+
+const RANDOM_OPTIONS: { value: RandomPracticeSize; label: string }[] = [
+  { value: 20, label: '20 词' },
+  { value: 50, label: '50 词' },
+  { value: 100, label: '100 词' },
+  { value: 'all', label: '不限' },
+]
+
+const VocabSection: React.FC<VocabSectionProps> = ({
+  progressMap,
+  onSelect,
+  onStartRandom,
+}) => {
+  const [randomSize, setRandomSize] = useState<RandomPracticeSize>(20)
+
   return (
     <>
       <SectionHeader title="雅思高频词汇" hint="每关 10 词 · 30 关共 300 词" />
+      <div className="mb-6 py-4 border-y border-gray-100 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="text-sm font-medium text-gray-800">随机练习</div>
+        <div className="grid grid-cols-4 gap-1 p-1 bg-gray-100 rounded-lg sm:w-72">
+          {RANDOM_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setRandomSize(option.value)}
+              aria-pressed={randomSize === option.value}
+              className={`px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap transition ${
+                randomSize === option.value
+                  ? 'bg-white text-gray-800 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => onStartRandom(randomSize)}
+          className="sm:ml-auto px-4 py-2 rounded-md bg-brand-500 text-gray-800 text-sm font-semibold hover:bg-brand-600 transition"
+        >
+          开始随机练习
+        </button>
+      </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
         {vocabLevels.map((lv) => {
           const unlocked =
