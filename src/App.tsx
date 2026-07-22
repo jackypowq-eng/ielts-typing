@@ -4,9 +4,13 @@ import { GenericTypingView } from './components/GenericTypingView'
 import { SentencePracticeView } from './components/SentencePracticeView'
 import { EssayPracticeView } from './components/EssayPracticeView'
 import { DictationPracticeView } from './components/DictationPracticeView'
+import { PinyinPracticeView } from './components/PinyinPracticeView'
+import { ChinesePracticeView } from './components/ChinesePracticeView'
 import { Level, levels as vocabLevels, getLevelWords } from './data/levels'
 import { sentenceLevels, getLevelSentences } from './data/sentences'
 import { essayLevels, getLevelEssay } from './data/essays'
+import { pinyinLevels } from './data/pinyin'
+import { chineseLevels } from './data/chinese'
 import {
   DictationLevelData,
   dictationLevels,
@@ -20,7 +24,7 @@ import {
 import { TypingStats } from './utils/calculateStats'
 import { ieltsWords, Word } from './data/words'
 
-type ModuleKey = 'vocab' | 'sentences' | 'essays' | 'dictation' | 'vocab-random'
+type ModuleKey = 'vocab' | 'sentences' | 'essays' | 'dictation' | 'pinyin' | 'chinese' | 'vocab-random'
 
 type PracticeTarget =
   | { module: Exclude<ModuleKey, 'vocab-random'>; level: Level | DictationLevelData }
@@ -103,6 +107,34 @@ function App() {
     setTarget({ module: 'dictation', level: next })
   }, [])
 
+  /* ============== 拼音模块 ============== */
+
+  const startPinyin = useCallback((level: Level) => {
+    if (level.wordIds.length === 0) return
+    setTarget({ module: 'pinyin', level })
+  }, [])
+
+  const startPinyinNext = useCallback((current: Level) => {
+    const next = pinyinLevels.find(
+      (l) => l.index === current.index + 1 && l.wordIds.length > 0,
+    )
+    if (next) setTarget({ module: 'pinyin', level: next })
+  }, [])
+
+  /* ============== 中文输入模块 ============== */
+
+  const startChinese = useCallback((level: Level) => {
+    if (level.wordIds.length === 0) return
+    setTarget({ module: 'chinese', level })
+  }, [])
+
+  const startChineseNext = useCallback((current: Level) => {
+    const next = chineseLevels.find(
+      (l) => l.index === current.index + 1 && l.wordIds.length > 0,
+    )
+    if (next) setTarget({ module: 'chinese', level: next })
+  }, [])
+
   /* ============== 完成回调（统一） ============== */
 
   const handleComplete = useCallback(
@@ -127,6 +159,8 @@ function App() {
         onSelectSentence={startSentence}
         onSelectEssay={startEssay}
         onSelectDictation={startDictation}
+        onSelectPinyin={startPinyin}
+        onSelectChinese={startChinese}
       />
     )
   }
@@ -203,6 +237,44 @@ function App() {
           handleComplete(level.id, next?.id ?? null, s)
         }
         onNextLevel={() => startEssayNext(level)}
+        hasNextLevel={Boolean(next)}
+      />
+    )
+  }
+
+  if (target.module === 'pinyin') {
+    const level = target.level as Level
+    const next = pinyinLevels.find(
+      (l) => l.index === level.index + 1 && l.wordIds.length > 0,
+    )
+    return (
+      <PinyinPracticeView
+        key={level.id}
+        level={level}
+        onBack={goHome}
+        onComplete={(s) =>
+          handleComplete(level.id, next?.id ?? null, s)
+        }
+        onNextLevel={() => startPinyinNext(level)}
+        hasNextLevel={Boolean(next)}
+      />
+    )
+  }
+
+  if (target.module === 'chinese') {
+    const level = target.level as Level
+    const next = chineseLevels.find(
+      (l) => l.index === level.index + 1 && l.wordIds.length > 0,
+    )
+    return (
+      <ChinesePracticeView
+        key={level.id}
+        level={level}
+        onBack={goHome}
+        onComplete={(s) =>
+          handleComplete(level.id, next?.id ?? null, s)
+        }
+        onNextLevel={() => startChineseNext(level)}
         hasNextLevel={Boolean(next)}
       />
     )

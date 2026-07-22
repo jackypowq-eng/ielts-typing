@@ -42,6 +42,16 @@ export interface GenericPracticeProps {
   initialMode?: PracticeMode
   /** 根据内容长度选择展示密度 */
   contentDisplay?: ContentDisplay
+  /** 朗读语言（默认 en-US；拼音模块传 zh-CN） */
+  speakLang?: string
+  /** 自定义朗读文本（默认朗读 word.word；拼音模块朗读汉字） */
+  getSpeakText?: (word: Word) => string
+  /** 是否启用朗读（默认 true；拼音模块无需朗读，传 false 关闭自动朗读与朗读控件） */
+  enableSpeech?: boolean
+  /** 主提示大字文本（拼音模块传汉字）；同时用于顶部词表预览与打字卡片主展示 */
+  getPromptText?: (word: Word) => string
+  /** 遮罩打字内容（拼音模块：隐藏拼音答案，只在打对后显示字母） */
+  maskContent?: boolean
 }
 
 export const GenericTypingView: React.FC<GenericPracticeProps> = ({
@@ -60,6 +70,11 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
   autoRepeat = false,
   initialMode = 'sequential',
   contentDisplay = 'word',
+  speakLang = 'en-US',
+  getSpeakText,
+  enableSpeech = true,
+  getPromptText,
+  maskContent = false,
 }) => {
   const [intervalSec, setIntervalSecState] = useState<number>(() => getIntervalSec())
   // 写入 storage，确保所有关卡共享
@@ -157,7 +172,7 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
 
   const playText = useCallback(
     (text: string, mode: PlaybackMode, restartLoop = false) => {
-      const options = { rate: 0.85 }
+      const options = { rate: 0.85, lang: speakLang }
       if (mode === 'loop') {
         if (restartLoop) stopLoop()
         startLoop(text, options)
@@ -175,13 +190,20 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
         onEnd: () => speakText(text, options),
       })
     },
-    [],
+    [speakLang],
+  )
+
+  // 当前内容的朗读文本（默认 word.word）
+  const speakTextFor = useCallback(
+    (word: typeof currentWord) =>
+      word ? (getSpeakText ? getSpeakText(word) : word.word) : '',
+    [getSpeakText],
   )
 
   // 切换内容或朗读方式时重新播放，并在离开时停止语音。
   useEffect(() => {
-    if (!currentWord) return
-    const text = currentWord.word
+    if (!currentWord || !enableSpeech) return
+    const text = speakTextFor(currentWord)
     let cancelled = false
     let lastReadAt = 0
 
@@ -220,7 +242,7 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
     }
     // 切换单词、朗读方式或离开页面时都会正确重启或清理。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentWord?.id, playbackMode, playText])
+  }, [currentWord?.id, playbackMode, playText, enableSpeech])
 
   useEffect(() => {
     if (allDone) {
@@ -256,11 +278,12 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
 
   const previewUnits = useMemo(() => {
     return units.map((u) => {
-      const w = u.word.trim()
+      const raw = getPromptText ? getPromptText(u) : u.word
+      const w = raw.trim()
       if (w.length <= 18) return w
       return w.slice(0, 16) + '…'
     })
-  }, [units])
+  }, [units, getPromptText])
 
   if (!currentWord) {
     return (
@@ -340,10 +363,13 @@ export const GenericTypingView: React.FC<GenericPracticeProps> = ({
               chars={chars}
               intervalSec={intervalSec}
               onIntervalChange={updateInterval}
-              onPlayPronunciation={(w) => playText(w.word, playbackMode, true)}
+              onPlayPronunciation={(w) => playText(speakTextFor(w), playbackMode, true)}
               playbackMode={playbackMode}
               onPlaybackModeChange={setPlaybackMode}
               contentDisplay={contentDisplay}
+              promptText={getPromptText ? getPromptText(currentWord) : undefined}
+              maskContent={maskContent}
+              showAudioControls={enableSpeech}
             />
             <VirtualKeyboard
               expectedChar={expectedChar}

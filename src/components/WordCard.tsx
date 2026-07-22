@@ -14,6 +14,12 @@ interface WordCardProps {
   playbackMode: PlaybackMode
   onPlaybackModeChange: (mode: PlaybackMode) => void
   contentDisplay?: ContentDisplay
+  /** 主提示大字（拼音模块传汉字）；传入后作为主要展示，打字区退为次要行 */
+  promptText?: string
+  /** 遮罩打字内容：隐藏音标，未打对的字母以「·」占位（不泄露答案），只在打对后显示字母 */
+  maskContent?: boolean
+  /** 是否显示朗读相关控件（默认 true；拼音模块无朗读，传 false） */
+  showAudioControls?: boolean
 }
 
 export const WordCard: React.FC<WordCardProps> = ({
@@ -25,6 +31,9 @@ export const WordCard: React.FC<WordCardProps> = ({
   playbackMode,
   onPlaybackModeChange,
   contentDisplay = 'word',
+  promptText,
+  maskContent = false,
+  showAudioControls = true,
 }) => {
   const [showIntervalMenu, setShowIntervalMenu] = useState(false)
   const contentClass =
@@ -33,17 +42,39 @@ export const WordCard: React.FC<WordCardProps> = ({
       : contentDisplay === 'sentence'
       ? 'w-full text-2xl sm:text-3xl leading-relaxed justify-center'
       : 'w-full text-base sm:text-lg leading-8 justify-start text-left'
+  // 大字提示（汉字）的字号：文章左对齐、其余居中
+  const promptClass =
+    contentDisplay === 'word'
+      ? 'text-6xl md:text-7xl leading-none justify-center'
+      : contentDisplay === 'sentence'
+      ? 'w-full text-4xl sm:text-5xl leading-snug justify-center'
+      : 'w-full text-2xl sm:text-3xl leading-relaxed justify-start text-left'
+  // 有大字提示时，打字区退为次要行（较小字号）
+  const charRowClass = promptText
+    ? 'w-full text-lg sm:text-xl leading-relaxed justify-center'
+    : contentClass
 
   return (
     <div className="bg-white rounded-2xl shadow-card border border-gray-100 px-8 py-10">
       {/* 单词主显示区 */}
       <div className={`flex flex-col ${contentDisplay === 'passage' ? 'items-start text-left' : 'items-center text-center'}`}>
-        <div className={`font-serif font-medium ${contentDisplay === 'word' ? 'tracking-wider' : 'tracking-normal'} mb-5 select-none flex flex-wrap items-center ${contentClass}`}>
+        {/* 大字提示（汉字）——拼音模块的主要展示区 */}
+        {promptText && (
+          <div
+            className={`font-serif font-semibold tracking-normal mb-4 select-none flex flex-wrap items-center text-gray-900 ${promptClass}`}
+          >
+            {promptText}
+          </div>
+        )}
+        <div className={`font-serif font-medium ${contentDisplay === 'word' && !promptText ? 'tracking-wider' : 'tracking-normal'} mb-5 select-none flex flex-wrap items-center ${charRowClass}`}>
           {chars.map((c, i) => {
             const base =
               c.char === ' '
                 ? 'inline-block w-[0.35em] shrink-0'
                 : 'inline-flex items-center justify-center transition-colors duration-100 min-w-[0.6em] mx-[0.025em] rounded-md'
+            // 遮罩：未打对的字母以「·」占位，避免泄露拼音答案；打对后显示真实字母
+            const glyph =
+              maskContent && c.char !== ' ' && c.state !== 'correct' ? '·' : c.char
             if (c.state === 'current') {
               return (
                 <span
@@ -51,7 +82,7 @@ export const WordCard: React.FC<WordCardProps> = ({
                   className={`${base} text-accent-500 border-[2.5px] border-accent-500`}
                   style={{ height: '1.05em' }}
                 >
-                  {c.char}
+                  {glyph}
                 </span>
               )
             }
@@ -62,7 +93,7 @@ export const WordCard: React.FC<WordCardProps> = ({
                   className={`${base} text-red-500 bg-red-50`}
                   style={{ height: '1.05em' }}
                 >
-                  {c.char}
+                  {glyph}
                 </span>
               )
             }
@@ -73,7 +104,7 @@ export const WordCard: React.FC<WordCardProps> = ({
                   className={`${base} text-gray-800`}
                   style={{ height: '1.05em' }}
                 >
-                  {c.char}
+                  {glyph}
                 </span>
               )
             }
@@ -83,14 +114,14 @@ export const WordCard: React.FC<WordCardProps> = ({
                 className={`${base} text-gray-300`}
                 style={{ height: '1.05em' }}
               >
-                {c.char}
+                {glyph}
               </span>
             )
           })}
         </div>
 
-        {/* 音标（可选） */}
-        {word.phonetic && (
+        {/* 音标（可选；遮罩模式下隐藏，避免展示拼音） */}
+        {word.phonetic && !maskContent && (
           <div className="text-gray-500 text-base mb-3 font-mono">{word.phonetic}</div>
         )}
 
@@ -110,21 +141,25 @@ export const WordCard: React.FC<WordCardProps> = ({
       </div>
 
       <div className="mt-6 pt-5 border-t border-gray-100 flex flex-wrap items-center justify-center gap-2 text-sm">
-        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700">
-          <LoopIcon />
-          <span className="sr-only">朗读方式</span>
-          <select
-            value={playbackMode}
-            onChange={(event) => onPlaybackModeChange(event.target.value as PlaybackMode)}
-            className="bg-transparent font-medium outline-none cursor-pointer"
-            aria-label="朗读方式"
-          >
-            <option value="once">读一次</option>
-            <option value="twice">读两次</option>
-            <option value="loop">循环读</option>
-          </select>
-        </label>
-        <ToolButton icon={<SpeakerIcon />} label="重新朗读" onClick={() => onPlayPronunciation?.(word)} />
+        {showAudioControls && (
+          <>
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700">
+              <LoopIcon />
+              <span className="sr-only">朗读方式</span>
+              <select
+                value={playbackMode}
+                onChange={(event) => onPlaybackModeChange(event.target.value as PlaybackMode)}
+                className="bg-transparent font-medium outline-none cursor-pointer"
+                aria-label="朗读方式"
+              >
+                <option value="once">读一次</option>
+                <option value="twice">读两次</option>
+                <option value="loop">循环读</option>
+              </select>
+            </label>
+            <ToolButton icon={<SpeakerIcon />} label="重新朗读" onClick={() => onPlayPronunciation?.(word)} />
+          </>
+        )}
 
         {/* 间隔下拉 */}
         <div className="relative">

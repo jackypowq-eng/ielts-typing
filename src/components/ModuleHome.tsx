@@ -3,6 +3,8 @@ import { Level, levels as vocabLevels } from '../data/levels'
 import { sentenceLevels } from '../data/sentences'
 import { essayLevels } from '../data/essays'
 import { dictationLevels, DictationLevelData } from '../data/dictations'
+import { pinyinLevels } from '../data/pinyin'
+import { chineseLevels } from '../data/chinese'
 import { LevelProgressMap, ModuleKey } from '../utils/storage'
 import { LevelCard } from './LevelSelect'
 
@@ -16,6 +18,8 @@ interface ModuleHomeProps {
   onSelectSentence: (level: Level) => void
   onSelectEssay: (level: Level) => void
   onSelectDictation: (level: DictationLevelData) => void
+  onSelectPinyin: (level: Level) => void
+  onSelectChinese: (level: Level) => void
 }
 
 const TABS: { key: ModuleKey; label: string; sub: string }[] = [
@@ -23,6 +27,8 @@ const TABS: { key: ModuleKey; label: string; sub: string }[] = [
   { key: 'sentences', label: '雅思句型', sub: '高分句式' },
   { key: 'essays', label: '写作成文', sub: 'Task 1/2 范文' },
   { key: 'dictation', label: '听力拼写', sub: '听录音写单词' },
+  { key: 'pinyin', label: '拼音打字', sub: '汉语拼音' },
+  { key: 'chinese', label: '中文输入', sub: '打完整汉字' },
 ]
 
 export const ModuleHome: React.FC<ModuleHomeProps> = ({
@@ -32,6 +38,8 @@ export const ModuleHome: React.FC<ModuleHomeProps> = ({
   onSelectSentence,
   onSelectEssay,
   onSelectDictation,
+  onSelectPinyin,
+  onSelectChinese,
 }) => {
   const [active, setActive] = useState<ModuleKey>('vocab')
 
@@ -99,6 +107,18 @@ export const ModuleHome: React.FC<ModuleHomeProps> = ({
           <DictationSection
             progressMap={progressMap}
             onSelect={onSelectDictation}
+          />
+        )}
+        {active === 'pinyin' && (
+          <PinyinSection
+            progressMap={progressMap}
+            onSelect={onSelectPinyin}
+          />
+        )}
+        {active === 'chinese' && (
+          <ChineseSection
+            progressMap={progressMap}
+            onSelect={onSelectChinese}
           />
         )}
       </main>
@@ -300,6 +320,58 @@ const DictationSection: React.FC<DictationSectionProps> = ({
                 </div>
               )}
             </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+const PinyinSection: React.FC<SectionProps> = ({ progressMap, onSelect }) => {
+  return (
+    <>
+      <SectionHeader
+        title="拼音打字"
+        hint="看汉字打无声调拼音 · 单字 → 词语 → 短语 → 短句"
+      />
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        {pinyinLevels.map((lv) => {
+          const unlocked =
+            lv.defaultUnlocked || Boolean(progressMap[lv.id]?.unlocked)
+          return (
+            <LevelCard
+              key={lv.id}
+              level={lv}
+              progress={progressMap[lv.id]}
+              unlocked={unlocked}
+              onClick={() => onSelect(lv)}
+            />
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+const ChineseSection: React.FC<SectionProps> = ({ progressMap, onSelect }) => {
+  return (
+    <>
+      <SectionHeader
+        title="中文输入"
+        hint="用中文输入法打完整汉字与标点 · 词语 → 短句 → 名句 → 段落"
+      />
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        {chineseLevels.map((lv) => {
+          const unlocked =
+            lv.defaultUnlocked || Boolean(progressMap[lv.id]?.unlocked)
+          return (
+            <LevelCard
+              key={lv.id}
+              level={lv}
+              progress={progressMap[lv.id]}
+              unlocked={unlocked}
+              onClick={() => onSelect(lv)}
+            />
           )
         })}
       </div>

@@ -104,7 +104,7 @@ export function getAverageAccuracy(): number {
 
 /* =================== 关卡进度（多模块通用） =================== */
 
-export type ModuleKey = 'vocab' | 'sentences' | 'essays' | 'dictation'
+export type ModuleKey = 'vocab' | 'sentences' | 'essays' | 'dictation' | 'pinyin' | 'chinese'
 
 export interface LevelProgress {
   /** 0-3 星 */
